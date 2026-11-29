@@ -702,9 +702,99 @@ def render_cover_letter(out_mp4: str, duration: float) -> None:
     build_swish_slides([s1, s2], duration, out_mp4)
 
 
+def render_peers_diagnosis(out_mp4: str, duration: float) -> None:
+    """2-slide right-to-left swish modeled directly on Appliedly's Peers & Market Standing + Diagnosis Briefing UI."""
+    import math
+    f_eyebrow = load_font(26, bold=True)
+    f_title = load_font(52, bold=True)
+    f_card_title = load_font(30, bold=True)
+    f_body = load_font(25, bold=False)
+    f_badge = load_font(21, bold=True)
+    f_sub = load_font(17, bold=True)
+    f_pct = load_font(46, bold=True)
+    f_pct_lbl = load_font(17, bold=True)
+
+    # Slide 1: Peers & Market Standing (2x2 circular percentile rings)
+    s1 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d1 = ImageDraw.Draw(s1)
+    d1.text((90, 185), "PEERS & MARKET STANDING", font=f_eyebrow, fill=(96, 165, 250, 255))
+    d1.text((90, 230), "See where you really stand.", font=f_title, fill=(255, 255, 255, 255))
+    draw_pill(d1, 90, 310, "Sector: Game Development", f_badge, (24, 38, 62, 255), (216, 228, 242, 255), outline_col=(96, 165, 250, 140), pad_x=22, h=40)
+
+    gauges = [
+        ("Screen Invite Rate", 72, "72nd", "You: 18% · Median: 11.5%", "Applications invited to interview", (96, 165, 250)),
+        ("Funnel Progression", 64, "64th", "You: 52% · Median: 41.5%", "Advancing past 1st interview", (52, 211, 153)),
+        ("Response Pacing", 92, "92nd", "You: 5d · Median: 13.5d", "Time to first response", (96, 165, 250)),
+        ("Tailoring Depth", 17, "17th", "You: 1.4% · Median: 30%", "Applications with custom letters or docs", (245, 158, 11)),
+    ]
+    for idx, (title, pct, pct_txt, stat_line, sub_line, col) in enumerate(gauges):
+        ci = idx % 2
+        ri = idx // 2
+        gx = 90 + ci * 462
+        gy = 385 + ri * 430
+        gw, gh = 438, 395
+        d1.rounded_rectangle((gx, gy, gx + gw, gy + gh), radius=28, fill=(14, 24, 40, 240), outline=(*col, 130), width=2)
+        tb = d1.textbbox((0, 0), title, font=f_card_title)
+        d1.text((gx + (gw - (tb[2] - tb[0])) // 2, gy + 28), title, font=f_card_title, fill=(255, 255, 255, 255))
+
+        # Circular gauge ring
+        cx, cy, r = gx + gw // 2, gy + 175, 76
+        d1.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(30, 48, 76, 255), width=14)
+        start_deg = -90
+        end_deg = start_deg + int(360 * (pct / 100.0))
+        d1.arc((cx - r, cy - r, cx + r, cy + r), start=start_deg, end=end_deg, fill=(*col, 255), width=14)
+
+        pb = d1.textbbox((0, 0), pct_txt, font=f_pct)
+        d1.text((cx - (pb[2] - pb[0]) // 2, cy - 34), pct_txt, font=f_pct, fill=(*col, 255))
+        lb = d1.textbbox((0, 0), "PERCENTILE", font=f_pct_lbl)
+        d1.text((cx - (lb[2] - lb[0]) // 2, cy + 20), "PERCENTILE", font=f_pct_lbl, fill=(148, 163, 184, 255))
+
+        sb = d1.textbbox((0, 0), stat_line, font=f_badge)
+        d1.text((gx + (gw - (sb[2] - sb[0])) // 2, gy + 290), stat_line, font=f_badge, fill=(216, 228, 242, 255))
+        subb = d1.textbbox((0, 0), sub_line, font=f_sub)
+        d1.text((gx + (gw - (subb[2] - subb[0])) // 2, gy + 330), sub_line, font=f_sub, fill=(96, 165, 250, 255))
+
+    d1.text((90, 1245), "Anonymized · Benchmarked against active Appliedly peers", font=f_body, fill=(148, 163, 184, 255))
+
+    # Slide 2: Peer Diagnostic Briefing + Companions (without Niels) + Sample Excerpt Footer
+    s2 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d2 = ImageDraw.Draw(s2)
+    d2.text((90, 175), "PEER DIAGNOSTIC BRIEFING", font=f_eyebrow, fill=(52, 211, 153, 255))
+    d2.text((90, 220), "Your voice. Your pace.", font=f_title, fill=(255, 255, 255, 255))
+
+    # Real Companions card matching packages/shared/src/companions.ts (without Niels)
+    d2.rounded_rectangle((90, 300, 990, 585), radius=26, fill=(14, 24, 40, 240), outline=(96, 165, 250, 150), width=2)
+    d2.text((128, 328), "Choose Your Companion Voice", font=f_card_title, fill=(255, 255, 255, 255))
+    x1 = draw_pill(d2, 128, 382, "Clara · Clear & balanced", f_badge, (59, 130, 246, 255), (255, 255, 255, 255), pad_x=18, h=38)
+    x1 = draw_pill(d2, x1 + 10, 382, "Milo · Easygoing", f_badge, (24, 38, 62, 255), (180, 198, 224, 255), outline_col=(96, 165, 250, 140), pad_x=18, h=38)
+    draw_pill(d2, x1 + 10, 382, "Eden · Encouraging", f_badge, (24, 38, 62, 255), (180, 198, 224, 255), outline_col=(96, 165, 250, 140), pad_x=18, h=38)
+
+    x2 = draw_pill(d2, 128, 434, "Quinn · Concise & direct", f_badge, (24, 38, 62, 255), (180, 198, 224, 255), outline_col=(96, 165, 250, 140), pad_x=18, h=38)
+    draw_pill(d2, x2 + 10, 434, "Adrian · Analytical & detailed", f_badge, (24, 38, 62, 255), (180, 198, 224, 255), outline_col=(96, 165, 250, 140), pad_x=18, h=38)
+
+    d2.text((128, 496), "Pick the tone & language style that fits your desk", font=f_body, fill=(147, 197, 253, 255))
+
+    d2.rounded_rectangle((90, 610, 990, 935), radius=28, fill=(14, 24, 40, 240), outline=(96, 165, 250, 140), width=2)
+    d2.text((128, 642), "Section 4: Tailoring Depth Diagnosis", font=f_card_title, fill=(96, 165, 250, 255))
+    d2.text((128, 694), "Tailoring depth sits at 1.4% (17th pctl vs. 30%", font=f_body, fill=(216, 228, 242, 255))
+    d2.text((128, 734), "median). Adding tailored cover letters fixes fast", font=f_body, fill=(216, 228, 242, 255))
+    d2.text((128, 774), "5-day rejections (92nd pctl response speed).", font=f_body, fill=(52, 211, 153, 255))
+    draw_pill(d2, 128, 845, "BOTTLENECK FOUND: TAILORING DEPTH", f_badge, (245, 158, 11, 45), (251, 191, 36, 255), outline_col=(245, 158, 11, 200), pad_x=20, h=40)
+
+    d2.rounded_rectangle((90, 960, 990, 1245), radius=28, fill=(14, 24, 40, 240), outline=(52, 211, 153, 140), width=2)
+    d2.text((128, 992), "Section 5: Three Practical Steps This Week", font=f_card_title, fill=(52, 211, 153, 255))
+    d2.text((128, 1048), "1. Tailor cover letters for priority roles", font=f_body, fill=(255, 255, 255, 255))
+    d2.text((128, 1098), "2. Archive dormant 100+ day applications", font=f_body, fill=(255, 255, 255, 255))
+    d2.text((128, 1148), "3. Refresh resume summary for core skills", font=f_body, fill=(255, 255, 255, 255))
+
+    d2.text((90, 1272), "Sample excerpt · Full 5-section diagnosis adapts to your live applications.", font=f_badge, fill=(148, 163, 184, 255))
+
+    build_swish_slides([s1, s2], duration, out_mp4)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=["pro_max", "insights", "desk", "criteria", "dossier", "statistics", "applications", "documents", "cover_letter"])
+    parser.add_argument("kind", choices=["pro_max", "insights", "desk", "criteria", "dossier", "statistics", "applications", "documents", "cover_letter", "peers_diagnosis"])
     parser.add_argument("out_mp4")
     parser.add_argument("--duration", type=float, default=5.0)
     args = parser.parse_args()
@@ -727,4 +817,6 @@ if __name__ == "__main__":
         render_documents(args.out_mp4, args.duration)
     elif args.kind == "cover_letter":
         render_cover_letter(args.out_mp4, args.duration)
+    elif args.kind == "peers_diagnosis":
+        render_peers_diagnosis(args.out_mp4, args.duration)
     print(f"Rendered {args.kind} feature card ({args.duration}s) -> {args.out_mp4}")
